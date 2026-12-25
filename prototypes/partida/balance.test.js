@@ -21,7 +21,7 @@ test('jogar bem vence, mas não sempre', () => {
 });
 
 test('ficar forte não elimina a tensão: quem joga bem também perde no terço final', () => {
-  const losses = runs('bom').filter((r) => !r.won);
+  const losses = runs('bom').filter((r) => !r.won); // derrotas no primeiro nível
   const late = losses.filter((r) => r.time > (RULES.bossAt + 10) * (2 / 3)).length;
   assert.ok(late / losses.length >= 0.3, `${late} de ${losses.length}`);
 });
@@ -31,11 +31,11 @@ test('escolher bem vale mais que jogar distraído', () => {
   assert.ok(wins('bom') >= wins('distraido') + 30, `${wins('bom')} x ${wins('distraido')}`);
 });
 
-test('partida vencida dura de 60 a 90 s e termina 100x mais forte', () => {
+test('primeiro nível dura de 60 a 90 s e termina 100x mais forte', () => {
   const won = runs('bom').filter((r) => r.won);
   for (const r of won) {
-    assert.ok(r.time >= 60 && r.time <= 90, `durou ${r.time}`);
-    assert.ok(r.powerRatio >= 100, `ficou só ${r.powerRatio}x`);
+    assert.ok(r.firstTime >= 60 && r.firstTime <= 90, `durou ${r.firstTime}`);
+    assert.ok(r.firstRatio >= 100, `ficou só ${r.firstRatio}x`);
   }
 });
 
@@ -47,4 +47,11 @@ test('o barril dourado é uma decisão: nem sempre, nem nunca', () => {
   const rate = (n) => runs(n).filter((r) => r.won).length / SEEDS.length;
   assert.ok(rate('bom') >= rate('ganancioso') + 0.1, `avaliar ${rate('bom')} x sempre ${rate('ganancioso')}`);
   assert.ok(rate('bom') >= rate('medroso') + 0.3, `avaliar ${rate('bom')} x nunca ${rate('medroso')}`);
+});
+
+test('o portal de jogadores ajuda, sem ser obrigatório', () => {
+  const without = runs('solitario').filter((r) => r.won).length;
+  const using = runs('bom').filter((r) => r.won).length;
+  assert.ok(using > without, `${using} x ${without}`);
+  assert.ok(without >= using * 0.4, `${using} x ${without}`);
 });
