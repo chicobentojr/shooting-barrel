@@ -4,20 +4,33 @@
 set -euo pipefail
 
 source_dir=prototypes/partida
+image=preview.png
 git fetch -q origin main
 git fetch -q origin gh-pages 2>/dev/null && parent=$(git rev-parse FETCH_HEAD) || parent=
 commit=$(git rev-parse origin/main)
 
 GIT_INDEX_FILE=$(mktemp -u)
 export GIT_INDEX_FILE
-trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+work=$(mktemp -d)
+trap 'rm -rf "$GIT_INDEX_FILE" "$work"' EXIT
 
-# Fora do ar ficam testes, robôs e documentação.
-git ls-tree --name-only "$commit:$source_dir" | grep -E '\.(html|js)$' | grep -vE '\.test\.js$|^bots\.js$' |
+# Fora do ar ficam testes, robôs, documentação e a fonte da prévia.
+git ls-tree --name-only "$commit:$source_dir" | grep -E '\.(html|js|svg)$' | grep -vE '\.test\.js$|^bots\.js$|^og\.html$' |
 while read -r file; do
   git update-index --add --cacheinfo "100644,$(git rev-parse "$commit:$source_dir/$file"),$file"
 done
 git update-index --add --cacheinfo "100644,$(git hash-object -w /dev/null),.nojekyll"
+
+# A imagem de prévia é gerada aqui e só existe no gh-pages: binário não entra na main.
+git show "$commit:$source_dir/og.html" > "$work/og.html"
+google-chrome --headless --disable-gpu --hide-scrollbars --user-data-dir="$work/chrome" \
+  --window-size=1200,630 --screenshot="$work/$image" "file://$work/og.html" 2>/dev/null
+size=$(stat -c %s "$work/$image")
+if [ "$size" -gt 300000 ]; then
+  echo "Prévia com $size bytes: acima de 300 KB o WhatsApp pode ignorar a imagem." >&2
+  exit 1
+fi
+git update-index --add --cacheinfo "100644,$(git hash-object -w "$work/$image"),$image"
 tree=$(git write-tree)
 
 if [ -n "$parent" ] && [ "$(git rev-parse "$parent^{tree}")" = "$tree" ]; then

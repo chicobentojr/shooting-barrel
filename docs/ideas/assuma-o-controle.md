@@ -62,4 +62,7 @@ As metas são pontos de partida, não referências de mercado.
 
 - Visual 3D como nos anúncios ou estilizado e mais leve?
 - Qual é o tom: anúncio sério demais ou deboche aberto?
-- Qual será o nome? "Shooting Barrel" não comunica a piada.
+
+## Decidido
+
+- **Nome:** Barrilada, com o subtítulo "O jogo que o anúncio prometeu".

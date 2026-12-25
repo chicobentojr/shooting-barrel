@@ -13,7 +13,7 @@ const TOTAL = RULES.bossAt + 10;
 const WHY = {
   barril: 'Um barril chegou inteiro na sua faixa. Os dourados dão arma nova, mas só vale atirar se der tempo de zerar o número.',
   enxame: 'Um inimigo encostou em você. Aponte para o grupo antes que ele chegue.',
-  chefe: 'O barril gigante chegou antes de quebrar. Pegue mais armas nos barris dourados.',
+  chefe: 'O Barrilzão chegou antes de quebrar. Pegue mais armas nos barris dourados.',
 };
 
 let W, H, road, horizon, ground, cx;
@@ -73,7 +73,7 @@ function go(action) {
   }
   last = performance.now(); debt = 0;
   keys.clear(); finger = null;
-  $('hint').hidden = mode !== 'ready';
+  $('intro').hidden = $('hint').hidden = mode !== 'ready';
   $('pause').hidden = mode !== 'playing';
   $('menu').hidden = mode !== 'paused';
   if (mode === 'paused') $('resume').focus({ preventScroll: true });
@@ -95,7 +95,7 @@ function finish() {
   const ratio = short(power(run.build) / power(startBuild()));
   setTimeout(() => {
     $('title').textContent = run.over.won ? 'Você venceu!' : `Você foi até ${progress}%`;
-    $('why').textContent = run.over.won ? 'O barril gigante virou lenha.' : WHY[run.over.cause];
+    $('why').textContent = run.over.won ? 'O Barrilzão virou lenha.' : WHY[run.over.cause];
     $('stat').textContent = `${ratio}× mais forte que no início`;
     $('count').textContent = `Partida ${played} · recorde ${best}%`;
     $('end').hidden = false;
