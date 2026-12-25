@@ -8,6 +8,8 @@ export const RULES = {
   bossAt: 62,
   maxShots: 24, // acima disso, tiro extra vira dano (mesmo poder, menos objetos na tela)
   maxRate: 18,
+  maxSquad: 8,
+  rest: 2.5, // respiro entre um nível e outro
 };
 
 export const WEAPONS = [
@@ -22,11 +24,12 @@ export const GATES = {
   dano: { gain: '×3 dano', cost: '½ cadência', dmg: 3, rate: 0.5 },
   cadencia: { gain: '×2 cadência', cost: '−30% alcance', rate: 2, range: 0.7 },
   leque: { gain: '×3 tiros', cost: 'mira espalhada', shots: 3, addSpread: 0.6 },
-  atravessa: { gain: 'atravessa +3', cost: '−10% dano', addPierce: 3, dmg: 0.9 },
+  atravessa: { gain: 'fura +3 alvos', cost: '−10% dano', addPierce: 3, dmg: 0.9 },
+  jogadores: { gain: '×2 jogadores', cost: '−25% dano', squad: 2, dmg: 0.75 },
   agilidade: { gain: '×2 agilidade', cost: '−10% dano', move: 2, dmg: 0.9 },
 };
 
-export const startBuild = () => ({ weapon: 0, dmg: 1, rate: 1, shots: 1, range: 28, move: 2.4, pierce: 0, spread: 0 });
+export const startBuild = () => ({ weapon: 0, dmg: 1, rate: 1, shots: 1, range: 28, move: 2.4, pierce: 0, spread: 0, squad: 1 });
 
 export function applyGate(b, id) {
   const g = GATES[id];
@@ -37,6 +40,7 @@ export function applyGate(b, id) {
     shots: b.shots * (g.shots ?? 1),
     range: b.range * (g.range ?? 1),
     move: b.move * (g.move ?? 1),
+    squad: b.squad * (g.squad ?? 1),
     pierce: b.pierce + (g.addPierce ?? 0),
     spread: b.spread + (g.addSpread ?? 0),
   };
@@ -45,13 +49,26 @@ export function applyGate(b, id) {
 // Um portal só é oferecido se o ganho e o custo impressos valerem por inteiro.
 function honest(b, id) {
   const after = applyGate(b, id);
-  return after.range >= 12 && after.move >= 0.9 && after.move <= 6;
+  return after.range >= 12 && after.move >= 0.9 && after.move <= 6 && after.squad <= RULES.maxSquad
+    && (after.rate >= b.rate || WEAPONS[b.weapon].rate * after.rate >= 2); // menos que 2 rajadas por segundo parece defeito
 }
+
+// Até onde o centro do grupo vai: quem está na ponta para no mesmo lugar em que um jogador sozinho pararia.
+export const limit = (squad) => 0.95 - Math.max(...formation(squad).map((m) => m.x));
 
 // Dano por segundo se todos os tiros acertarem.
 export function power(b) {
   const w = WEAPONS[b.weapon];
-  return w.dmg * b.dmg * w.rate * b.rate * w.shots * b.shots;
+  return w.dmg * b.dmg * w.rate * b.rate * w.shots * b.shots * b.squad;
+}
+
+// Lugar de cada jogador em volta do centro do grupo: fileiras de até 4, para caber em uma faixa.
+export function formation(n) {
+  return Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / 4);
+    const inRow = Math.min(4, n - row * 4);
+    return { x: (i % 4 - (inRow - 1) / 2) * 0.14, row };
+  });
 }
 
 const CHEAP = 0.65; // chance de o dourado caber na janela de tiro
@@ -67,14 +84,37 @@ function random(s, stream = 'rng') {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+const course = () => COURSE.map((type, i) => ({ t: (i * (RULES.bossAt - 5)) / (COURSE.length - 1), type }));
+
+// Tempo dentro do nível; negativo durante o respiro.
+export const levelTime = (s) => s.time - s.levelStart;
+
+// O chefe caiu: pista nova, mesma força. Alcance, agilidade e mira se recuperam,
+// senão os custos acumulados deixariam poucos portais possíveis.
+function nextLevel(s) {
+  for (const e of s.entities) if (e.kind !== 'gate') s.fx.push({ type: 'break', kind: e.kind, x: e.x, z: e.z });
+  const { range, move, spread } = startBuild();
+  // A cadência perdida vira dano a menos por tiro: mesma força, sem a arma parar de vez.
+  const rate = Math.max(1, s.build.rate);
+  s.build = { ...s.build, range, move, spread, rate, dmg: (s.build.dmg * s.build.rate) / rate };
+  s.level++;
+  s.levelStart = s.time + RULES.rest;
+  s.base = power(s.build);
+  s.entities = []; s.bullets = [];
+  s.events = course(); s.bossAt = RULES.bossAt; s.strays = 28;
+  s.cleared = false;
+  s.fx.push({ type: 'level', level: s.level });
+}
+
 export function createRun(seed) {
-  const gap = (RULES.bossAt - 5) / (COURSE.length - 1);
   return {
-    seed, rng: seed | 0, aim: ~seed, time: 0, nextId: 1, cooldown: 0, minions: 0, strays: 28,
+    seed, rng: seed | 0, aim: ~seed, time: 0,
+    level: 1, levelStart: 0, base: 5, // base: poder de quem entra no nível, régua da vida dos alvos
+    nextId: 1, cooldown: 0, minions: 0, strays: 28,
     build: startBuild(),
     player: { x: 0, target: 0, immortal: false },
     entities: [], bullets: [], taken: [],
-    events: COURSE.map((type, i) => ({ t: i * gap, type })),
+    events: course(),
     bossAt: RULES.bossAt,
     fx: [], // o que aconteceu neste passo, para a tela desenhar
     over: null,
@@ -83,11 +123,14 @@ export function createRun(seed) {
 
 // Vida dos alvos: média geométrica ponderada entre o poder esperado e o seu.
 // Ficar mais forte ajuda sempre, mas não anula a ameaça.
+const GROWTH = 0.04; // medido com robôs: cerca de 60% passam de cada nível
 const FOLLOW = 0.65; // quanto a vida dos alvos acompanha o seu poder (0 = nada, 1 = tudo)
 function hpFor(s, seconds) {
-  const expected = 5 * Math.exp(0.08 * s.time);
+  const t = levelTime(s);
+  // Do nível 2 em diante não há arma nova para ganhar, então a força cresce mais devagar.
+  const expected = s.base * Math.exp((s.level === 1 ? 0.08 : GROWTH) * t);
   const mixed = expected ** (1 - FOLLOW) * power(s.build) ** FOLLOW;
-  return seconds * mixed * (1 + 0.5 * (s.time / RULES.bossAt));
+  return seconds * mixed * (1 + 0.5 * (t / RULES.bossAt));
 }
 
 function add(s, e) {
@@ -114,7 +157,7 @@ function spawn(s, type) {
     const [left, right] = ids.filter((id) => honest(s.build, id));
     add(s, { kind: 'gate', x: 0, z, left, right });
   } else if (type === 'swarm') {
-    spawnSwarm(s, 3 + Math.floor(s.time / 2.8), z, 0.6);
+    spawnSwarm(s, 3 + Math.floor(levelTime(s) / 2.8), z, 0.6);
   } else {
     // O dourado às vezes custa pouco e às vezes é uma armadilha: vale ler o número.
     const cost = random(s) < CHEAP ? 1.1 + random(s) * 0.8 : 3 + random(s) * 1.2;
@@ -145,16 +188,19 @@ function fire(s) {
   s.cooldown -= RULES.dt;
   if (s.cooldown > 0) return;
   s.cooldown += 1 / rate;
-  const shots = Math.min(RULES.maxShots, w.shots * b.shots);
-  const dmg = power(b) / (shots * rate);
+  // O teto de tiros é do grupo inteiro; o que passar dele vira dano.
+  const shots = Math.min(Math.floor(RULES.maxShots / b.squad), w.shots * b.shots);
+  const dmg = power(b) / (shots * b.squad * rate);
   const width = Math.min(0.24, 0.02 * shots);
   const spread = w.spread + b.spread;
-  for (let i = 0; i < shots; i++) {
-    const u = shots === 1 ? 0 : (i / (shots - 1)) * 2 - 1;
-    const jitter = random(s, 'aim') - 0.5;
-    // Tiros da mesma rajada saem escalonados: vira um jorro, não um bloco.
-    const delay = shots > 2 ? (random(s, 'aim') * RULES.bulletSpeed) / rate : 0;
-    s.bullets.push({ x: s.player.x + u * width, z: 0.5 - delay, vx: (u + jitter * 0.4) * spread, dmg, pierce: b.pierce, hits: [] });
+  for (const member of formation(b.squad)) {
+    for (let i = 0; i < shots; i++) {
+      const u = shots === 1 ? 0 : (i / (shots - 1)) * 2 - 1;
+      const jitter = random(s, 'aim') - 0.5;
+      // Tiros da mesma rajada saem escalonados: vira um jorro, não um bloco.
+      const delay = shots * b.squad > 2 ? (random(s, 'aim') * RULES.bulletSpeed) / rate : 0;
+      s.bullets.push({ x: s.player.x + member.x + u * width, z: 0.5 - delay, vx: (u + jitter * 0.4) * spread, dmg, pierce: b.pierce, hits: [] });
+    }
   }
 }
 
@@ -167,7 +213,7 @@ function kill(s, e) {
     s.build = { ...s.build, dmg: s.build.dmg * 1.5 }; // já tem a última arma
     s.fx.push({ type: 'weapon', name: '+50% dano!' });
   }
-  if (e.kind === 'boss') s.over = { won: true, cause: 'vitória' };
+  if (e.kind === 'boss') s.cleared = true;
 }
 
 function moveBullets(s) {
@@ -191,6 +237,22 @@ function moveBullets(s) {
   s.entities = s.entities.filter((e) => e.kind === 'gate' || e.hp > 0);
 }
 
+// Inimigo leva um jogador e some. Barril leva todos em que encosta e quebra. O chefe leva todos. A partida acaba no último.
+function collide(s, e) {
+  const reach = e.half + (e.kind === 'enemy' ? 0.05 : 0);
+  const touched = formation(s.build.squad).filter((m) => Math.abs(e.x - s.player.x - m.x) <= reach).length;
+  if (!touched) return;
+  const lost = e.kind === 'boss' ? s.build.squad : e.kind === 'enemy' ? 1 : touched;
+  const squad = s.build.squad - lost;
+  if (squad <= 0) {
+    s.over = { cause: { barrel: 'barril', enemy: 'enxame', boss: 'chefe' }[e.kind] };
+    return;
+  }
+  s.build = { ...s.build, squad };
+  e.hp = 0;
+  s.fx.push({ type: 'lost', count: lost, kind: e.kind, x: e.x });
+}
+
 function moveEntities(s) {
   const p = s.player;
   for (const e of s.entities) {
@@ -205,31 +267,32 @@ function moveEntities(s) {
       s.build = applyGate(s.build, id);
       s.taken.push(id);
       s.fx.push({ type: 'gate', id });
-    } else if (!p.immortal && e.z > -0.7 && Math.abs(e.x - p.x) <= e.half + (e.kind === 'enemy' ? 0.05 : 0)) {
-      s.over ??= { won: false, cause: { barrel: 'barril', enemy: 'enxame', boss: 'chefe' }[e.kind] };
-    }
+    } else if (!p.immortal && !s.over && e.z > -0.7) collide(s, e);
   }
-  s.entities = s.entities.filter((e) => e.z > -2);
+  s.entities = s.entities.filter((e) => e.z > -2 && (e.kind === 'gate' || e.hp > 0));
 }
 
 export function step(s, targetX) {
   if (s.over) return s;
   s.fx = [];
   const p = s.player;
-  p.target = Math.max(-0.95, Math.min(0.95, targetX));
+  const edge = limit(s.build.squad);
+  p.target = Math.max(-edge, Math.min(edge, targetX));
   const reach = s.build.move * RULES.dt;
   p.x += Math.max(-reach, Math.min(reach, p.target - p.x));
+  p.x = Math.max(-edge, Math.min(edge, p.x)); // o grupo pode ter crescido na borda
 
-  while (s.events.length && s.events[0].t <= s.time) spawn(s, s.events.shift().type);
-  if (s.time >= s.bossAt) {
+  const t = levelTime(s);
+  while (s.events.length && s.events[0].t <= t) spawn(s, s.events.shift().type);
+  if (t >= s.bossAt) {
     s.bossAt = Infinity;
     add(s, { kind: 'boss', x: 0, z: 34, half: 1, hp: Math.round(hpFor(s, 7.5)) });
     s.minions = s.time + 1.5;
   }
   // Inimigos avulsos e fracos: sempre há algo para atirar entre um evento e outro.
-  if (s.time >= s.strays && s.bossAt < Infinity) {
-    s.strays = s.time + 1.4;
-    spawnSwarm(s, 1 + Math.floor((s.time - 28) / 9), RULES.spawnZ, 0.08);
+  if (t >= s.strays && s.bossAt < Infinity) {
+    s.strays = t + 1.4;
+    spawnSwarm(s, 1 + Math.floor((t - 28) / 9), RULES.spawnZ, 0.08);
   }
   const boss = s.entities.find((e) => e.kind === 'boss');
   if (boss && s.time >= s.minions && boss.z > 8) {
@@ -241,6 +304,7 @@ export function step(s, targetX) {
   if (!s.over) {
     fire(s);
     moveBullets(s);
+    if (s.cleared) nextLevel(s);
   }
   s.time += RULES.dt;
   return s;

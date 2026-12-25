@@ -12,6 +12,12 @@ Abra http://localhost:8080. Os testes rodam com `npm test`.
 
 Controles: arraste, A e D, ou as setas. W e S só iniciam a partida, porque o personagem se move apenas para os lados. Esc ou o botão no canto pausam; o menu tem Continuar e Reiniciar.
 
+Regras que não estão na tela:
+
+- **Grupo:** até 8 jogadores. Um inimigo leva um; um barril leva todos em que encosta; o chefe leva todos. A partida acaba no último.
+- **Níveis:** quebrar o chefe leva ao próximo, sem fim. A força continua; alcance, agilidade, mira e cadência perdida voltam ao normal. Reiniciar volta ao nível 1. Os cenários se repetem a cada 4 níveis.
+- **Números:** k (mil), m (milhão), b (bilhão), t (trilhão), depois qa, qi, sx, sp, oc, no, dc.
+
 ## Conduzir o teste
 
 1. Entregue o celular aberto no jogo e não explique nada.
@@ -27,16 +33,20 @@ A contagem zera ao recarregar a página, então recarregue entre uma pessoa e ou
 - `main.js` e `index.html`: tela e controles.
 - `keys.js`: teclas. `modes.js`: telas (largada, jogo, pausa, fim).
 - `og.html`: fonte da imagem de prévia do link (WhatsApp e redes). O script de publicação gera o PNG.
+- `format.js`: números curtos.
 - `bots.js`: robôs que medem o equilíbrio, não a diversão.
 
 `?seed=3` fixa a pista. `?debug` expõe `window.partida` no console.
 
 ## Equilíbrio (150 pistas por robô)
 
-| Robô | Vitórias |
+| Robô | Passa do nível 1 |
 |---|---|
-| Avalia cada barril dourado | 79% |
-| Pega sempre o dourado | 59% |
-| Nunca pega o dourado | 6% |
+| Avalia cada barril dourado | 82% |
+| Igual, mas evita o portal de jogadores | 76% |
+| Pega sempre o dourado | 65% |
 | Escolhe no chute | 6% |
+| Nunca pega o dourado | 0% |
 | Fica parado | 0% |
+
+O robô que avalia passa do nível 2 em 56% das partidas, do 3 em 37% e do 4 em 22%.

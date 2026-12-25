@@ -1,7 +1,7 @@
 // Robôs jogadores: medem o equilíbrio da partida, não a diversão.
 import { createRun, step, power, startBuild, RULES } from './sim.js';
 
-const RANK = ['leque', 'tiros', 'cadencia', 'dano', 'agilidade', 'atravessa'];
+const RANK = ['jogadores', 'leque', 'tiros', 'cadencia', 'dano', 'agilidade', 'atravessa'];
 const noise = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
 
 // skill 1 decide bem e rápido; skill 0 escolhe no chute e demora.
@@ -35,15 +35,25 @@ export function player(skill, gold = 'avalia', rank = RANK) {
   };
 }
 
-export const bots = { parado: () => () => 0, bom: player(1), distraido: player(0), ganancioso: player(1, 'sempre'), medroso: player(1, 'nunca') };
+export const bots = {
+  parado: () => () => 0,
+  bom: player(1),
+  distraido: player(0),
+  ganancioso: player(1, 'sempre'),
+  medroso: player(1, 'nunca'),
+  solitario: player(1, 'avalia', [...RANK.slice(1), RANK[0]]), // deixa o portal de jogadores por último
+};
 
-export function play(seed, makeBot) {
+// Joga até perder ou até passar de `levels` níveis.
+export function play(seed, makeBot, levels = 1) {
   const s = createRun(seed);
   const bot = makeBot();
-  let maxBullets = 0;
-  while (!s.over && s.time < 200) {
+  let maxBullets = 0, firstTime, firstRatio;
+  const ratio = () => power(s.build) / power(startBuild());
+  while (!s.over && s.level <= levels && s.time < 100 * levels) {
     step(s, bot(s));
     maxBullets = Math.max(maxBullets, s.bullets.length);
+    if (s.level === 2 && !firstTime) { firstTime = s.time; firstRatio = ratio(); }
   }
-  return { won: !!s.over?.won, cause: s.over?.cause, time: s.time, powerRatio: power(s.build) / power(startBuild()), maxBullets, taken: s.taken, weapon: s.build.weapon };
+  return { won: s.level > 1, cleared: s.level - 1, cause: s.over?.cause, time: s.time, firstTime, firstRatio, powerRatio: ratio(), maxBullets, taken: s.taken, weapon: s.build.weapon, squad: s.build.squad };
 }

@@ -1,7 +1,8 @@
 // PROTÓTIPO descartável. Tela e controles; as regras ficam em sim.js.
-import { createRun, step, power, startBuild, GATES, WEAPONS, RULES } from './sim.js';
+import { createRun, step, power, startBuild, formation, limit, levelTime, GATES, WEAPONS, RULES } from './sim.js';
 import { isGameKey, direction } from './keys.js';
 import { next } from './modes.js';
+import { short } from './format.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -10,10 +11,18 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const query = new URLSearchParams(location.search);
 const BULLET = ['#fff6c9', '#ffe14d', '#ff9d2e', '#ff4fd8'];
 const TOTAL = RULES.bossAt + 10;
+// Um cenário por nível; depois do último, volta ao primeiro.
+const THEMES = [
+  { name: 'Neve', boss: 'Barrilzão', sky: '#2f8fc4', ground: '#e8f4f7', road: '#b98b62', mark: '#a77a53', tree: '#1f6f6b', top: '#ffffff', body: '#7d1f2b', lid: '#a83040' },
+  { name: 'Deserto', boss: 'Barril de Pólvora', sky: '#e8843c', ground: '#f3d08a', road: '#c08a4a', mark: '#a87339', tree: '#4f8a3c', top: '#7fb35a', body: '#3d3a40', lid: '#625d68' },
+  { name: 'Madrugada', boss: 'Barril Dobrado', sky: '#1d2a5c', ground: '#3f5688', road: '#7f86a3', mark: '#6b728f', tree: '#16304a', top: '#9fc3e8', body: '#1f6b57', lid: '#2f927a' },
+  { name: 'Vulcão', boss: 'Barril do Juízo Final', sky: '#7a1f1a', ground: '#4a2f2c', road: '#957a70', mark: '#80665d', tree: '#2a1d1c', top: '#ff7a2e', body: '#1a1a22', lid: '#e2521f' },
+];
+const theme = () => THEMES[(run.level - 1) % THEMES.length];
 const WHY = {
   barril: 'Um barril chegou inteiro na sua faixa. Os dourados dão arma nova, mas só vale atirar se der tempo de zerar o número.',
   enxame: 'Um inimigo encostou em você. Aponte para o grupo antes que ele chegue.',
-  chefe: 'O Barrilzão chegou antes de quebrar. Pegue mais armas nos barris dourados.',
+  chefe: 'O chefe chegou antes de quebrar. Escolha portais que aumentem o dano e pegue os barris dourados.',
 };
 
 let W, H, road, horizon, ground, cx;
@@ -34,12 +43,6 @@ function resize() {
 
 const depth = (z) => 1 / (1 + Math.max(-2, z) / 9);
 const at = (x, z) => { const s = depth(z); return { x: cx + x * road * s, y: horizon + (ground - horizon) * s, s: s * road }; };
-const short = (n) => {
-  n = Math.ceil(n);
-  if (n < 1000) return String(n);
-  const [v, unit] = n < 999500 ? [n / 1000, ' mil'] : [n / 1e6, ' mi'];
-  return (v < 10 ? v.toFixed(1).replace('.0', '').replace('.', ',') : Math.round(v)) + unit;
-};
 
 function text(t, x, y, size, color = '#fff', maxWidth = Infinity) {
   g.font = `800 ${size}px system-ui, sans-serif`;
@@ -83,21 +86,23 @@ function go(action) {
 // Evidência do teste com 5 pessoas: quantas partidas cada uma joga sem ninguém pedir.
 function record(cause) {
   played++;
-  const progress = run.over?.won ? 100 : Math.min(99, Math.floor((run.time / TOTAL) * 100));
-  best = Math.max(best, progress);
-  console.info('partida', JSON.stringify({ n: played, seed: run.seed, cause, time: +run.time.toFixed(1), progress, gates: run.taken, weapon: WEAPONS[run.build.weapon].name }));
-  return progress;
+  const progress = Math.max(0, Math.min(99, Math.floor((levelTime(run) / TOTAL) * 100)));
+  const score = run.level * 100 + progress;
+  const isBest = score > best && played > 1;
+  best = Math.max(best, score);
+  console.info('partida', JSON.stringify({ n: played, seed: run.seed, cause, time: +run.time.toFixed(1), level: run.level, progress, squad: run.build.squad, gates: run.taken, weapon: WEAPONS[run.build.weapon].name }));
+  return { progress, isBest };
 }
 
 function finish() {
   go('end');
-  const progress = record(run.over.cause);
+  const { progress, isBest } = record(run.over.cause);
   const ratio = short(power(run.build) / power(startBuild()));
   setTimeout(() => {
-    $('title').textContent = run.over.won ? 'Você venceu!' : `Você foi até ${progress}%`;
-    $('why').textContent = run.over.won ? 'O Barrilzão virou lenha.' : WHY[run.over.cause];
+    $('title').textContent = `Nível ${run.level}: ${progress}%`;
+    $('why').textContent = WHY[run.over.cause];
     $('stat').textContent = `${ratio}× mais forte que no início`;
-    $('count').textContent = `Partida ${played} · recorde ${best}%`;
+    $('count').textContent = `Partida ${played} · ${isBest ? 'novo recorde!' : `recorde: nível ${Math.floor(best / 100)}, ${best % 100}%`}`;
     $('end').hidden = false;
     $('again').focus({ preventScroll: true });
   }, 650);
@@ -121,12 +126,22 @@ function react(fx) {
       if (big) shake = Math.max(shake, f.kind === 'boss' ? 22 : 7);
     }
     if (f.type === 'weapon') notes.push({ t: f.name, color: '#ffd23f', life: 1.3 });
+    if (f.type === 'lost') {
+      burst(f.x, 0, '#1c62c9', 14);
+      if (f.kind === 'barrel') burst(f.x, 0, '#d9422e', 20);
+      shake = Math.max(shake, 9);
+      const lost = notes.find((n) => n.lost && n.life > 0.5); // um enxame tira vários em sequência: soma em um aviso só
+      const total = (lost?.lost ?? 0) + f.count;
+      if (lost) notes.splice(notes.indexOf(lost), 1);
+      notes.push({ t: `−${total} jogador${total > 1 ? 'es' : ''}`, color: '#ff9b8a', life: 1.1, lost: total });
+    }
+    if (f.type === 'level') notes.push({ t: `Nível ${f.level}: ${theme().name}`, color: '#ffd23f', life: 2.6 });
     if (f.type === 'gate') notes.push({ t: GATES[f.id].gain, color: '#8ff0ff', life: 1.1 });
   }
 }
 
-function gun(x, y, s) {
-  g.fillStyle = '#14263a';
+function gun(x, y, s, color = '#14263a') {
+  g.fillStyle = color;
   g.fillRect(x - s * 0.5, y - s * 0.16, s, s * 0.22);
   g.fillRect(x - s * 0.36, y, s * 0.18, s * 0.32);
   g.fillRect(x - s * 0.02, y, s * 0.12, s * 0.2);
@@ -137,16 +152,17 @@ function drawBarrel(e) {
   const w = p.s * (boss ? 1.5 : 0.56), h = p.s * (boss ? 1.5 : 0.66), x = p.x - w / 2, y = p.y - h;
   const lit = flash.has(e.id);
   g.fillStyle = '#0003'; g.beginPath(); g.ellipse(p.x, p.y, w * 0.6, w * 0.16, 0, 0, 7); g.fill();
-  box(x, y, w, h, w * 0.16, lit ? '#fff' : e.prize ? '#f0a500' : boss ? '#7d1f2b' : '#d9422e');
+  box(x, y, w, h, w * 0.16, lit ? '#fff' : e.prize ? '#f0a500' : boss ? theme().body : '#d9422e');
   g.fillStyle = e.prize ? '#a86a00' : '#7f2015';
   g.fillRect(x, y + h * 0.2, w, h * 0.07); g.fillRect(x, y + h * 0.75, w, h * 0.07);
-  g.fillStyle = e.prize ? '#ffd23f' : boss ? '#a83040' : '#f2705c';
+  g.fillStyle = e.prize ? '#ffd23f' : boss ? theme().lid : '#f2705c';
   g.beginPath(); g.ellipse(p.x, y + h * 0.05, w * 0.46, h * 0.07, 0, 0, 7); g.fill();
   if (boss) {
     g.fillStyle = '#ffd23f';
     for (const d of [-1, 1]) { g.beginPath(); g.moveTo(p.x + d * w * 0.34, y + h * 0.29); g.lineTo(p.x + d * w * 0.08, y + h * 0.4); g.lineTo(p.x + d * w * 0.3, y + h * 0.43); g.fill(); }
   }
   if (e.prize) { box(p.x - w * 0.42, y - h * 0.5, w * 0.84, h * 0.4, w * 0.1, '#ffd23f'); gun(p.x, y - h * 0.32, w * 0.62); }
+  if (boss) text(theme().boss, p.x, y - h * 0.12, Math.max(15, w * 0.13), '#ffd23f', W * 0.8);
   text(short(e.hp), p.x, y + h * (boss ? 0.6 : 0.5), Math.max(13, w * (boss ? 0.24 : 0.46)), '#fff', Math.max(30, w * 0.95));
 }
 
@@ -171,16 +187,17 @@ function drawGate(e) {
 }
 
 function drawPlayer() {
-  const p = at(run.player.x, 0), u = p.s * 0.1, bob = mode === 'playing' ? Math.sin(run.time * 14) : 0;
-  const tier = run.build.weapon;
+  const spots = formation(run.build.squad);
+  spots.forEach((m, i) => drawMember(at(run.player.x + m.x, -m.row * 0.9), i, spots.length > 1 ? 0.078 : 0.1));
+}
+
+function drawMember(p, i, size) {
+  const u = p.s * size, bob = mode === 'playing' ? Math.sin(run.time * 14 + i * 1.7) : 0;
   g.fillStyle = '#0004'; g.beginPath(); g.ellipse(p.x, p.y, u * 1.5, u * 0.5, 0, 0, 7); g.fill();
-  if (tier) { g.strokeStyle = BULLET[tier]; g.lineWidth = tier * 1.5; g.beginPath(); g.ellipse(p.x, p.y, u * (1.6 + tier * 0.25), u * (0.6 + tier * 0.1), 0, 0, 7); g.stroke(); }
   box(p.x - u * 0.7, p.y - u * 1.2 + bob * u * 0.25, u * 0.55, u * 1.2, u * 0.2, '#14263a');
   box(p.x + u * 0.15, p.y - u * 1.2 - bob * u * 0.25, u * 0.55, u * 1.2, u * 0.2, '#14263a');
   box(p.x - u * 0.9, p.y - u * 2.9, u * 1.8, u * 1.9, u * 0.5, '#1c62c9');
   g.fillStyle = '#5b3420'; g.beginPath(); g.arc(p.x, p.y - u * 3.5, u * 0.75, 0, 7); g.fill();
-  const barrels = 1 + tier, gw = u * (0.4 + tier * 0.08), len = u * (1.5 + tier * 0.4);
-  for (let i = 0; i < barrels; i++) box(p.x + (i - (barrels - 1) / 2) * gw * 1.15 - gw / 2, p.y - u * 2.6 - len, gw, len, gw * 0.3, tier ? BULLET[tier] : '#39465a');
 }
 
 function drawBullets() {
@@ -197,22 +214,23 @@ function drawBullets() {
 }
 
 function drawWorld() {
-  g.fillStyle = '#2f8fc4'; g.fillRect(-30, -30, W + 60, H + 60);
-  g.fillStyle = '#e8f4f7'; g.fillRect(-30, horizon, W + 60, H);
+  const c = theme();
+  g.fillStyle = c.sky; g.fillRect(-30, -30, W + 60, H + 60);
+  g.fillStyle = c.ground; g.fillRect(-30, horizon, W + 60, H);
   const far = at(0, 60), near = at(0, -2);
-  g.fillStyle = '#b98b62'; g.beginPath();
+  g.fillStyle = c.road; g.beginPath();
   g.moveTo(cx - far.s * 1.05, far.y); g.lineTo(cx + far.s * 1.05, far.y);
   g.lineTo(cx + near.s * 1.05, near.y); g.lineTo(cx - near.s * 1.05, near.y); g.fill();
   g.fillRect(cx - near.s * 1.05, near.y - 1, near.s * 2.1, H);
   const offset = (run.time * RULES.scroll) % 6;
   for (let z = 60 - offset; z > -2; z -= 6) {
     const a = at(0, z), b = at(0, z + 2);
-    g.fillStyle = '#a77a53';
+    g.fillStyle = c.mark;
     for (const x of [-0.33, 0.33]) { g.beginPath(); g.moveTo(cx + x * a.s, a.y); g.lineTo(cx + x * b.s, b.y); g.lineTo(cx + x * b.s + b.s * 0.025, b.y); g.lineTo(cx + x * a.s + a.s * 0.025, a.y); g.fill(); }
     for (const side of [-1, 1]) { // pinheiros na beira
       const p = at(side * 1.32, z), t = p.s * 0.3;
-      g.fillStyle = '#1f6f6b'; g.beginPath(); g.moveTo(p.x, p.y - t * 2.4); g.lineTo(p.x + t * 0.7, p.y); g.lineTo(p.x - t * 0.7, p.y); g.fill();
-      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(p.x, p.y - t * 2.4); g.lineTo(p.x + t * 0.3, p.y - t * 1.4); g.lineTo(p.x - t * 0.3, p.y - t * 1.4); g.fill();
+      g.fillStyle = c.tree; g.beginPath(); g.moveTo(p.x, p.y - t * 2.4); g.lineTo(p.x + t * 0.7, p.y); g.lineTo(p.x - t * 0.7, p.y); g.fill();
+      g.fillStyle = c.top; g.beginPath(); g.moveTo(p.x, p.y - t * 2.4); g.lineTo(p.x + t * 0.3, p.y - t * 1.4); g.lineTo(p.x - t * 0.3, p.y - t * 1.4); g.fill();
     }
   }
 }
@@ -221,13 +239,20 @@ function drawHud() {
   const top = 12, w = Math.min(W - 24, 420), x = cx - w / 2;
   const bar = Math.min(w, W - 64 - x); // o botão de pausa fica no canto direito
   box(x, top, bar, 10, 5, '#14263a');
-  box(x, top, Math.max(10, bar * Math.min(1, run.time / TOTAL)), 10, 5, '#ffd23f');
-  text(WEAPONS[run.build.weapon].name, x + bar * 0.27, top + 30, 17, '#fff', bar * 0.48);
-  text(`força ×${short(power(run.build) / power(startBuild()))}`, x + bar * 0.77, top + 30, 17, '#ffd23f', bar * 0.44);
+  box(x, top, Math.max(10, bar * Math.max(0, Math.min(1, levelTime(run) / TOTAL))), 10, 5, '#ffd23f');
+  // Armas no canto superior esquerdo: um desenho por arma, na cor dos tiros dela.
+  const tier = run.build.weapon, panel = Math.min(150, bar * 0.6);
+  const px = Math.min(12, x), beside = x < px + panel; // tela larga: o painel fica no canto e o resto, no centro
+  box(px, top + 16, panel, 50, 10, '#14263a');
+  for (let i = 0; i <= tier; i++) gun(px + panel / 2 + (i - tier / 2) * 34, top + 32, 28, BULLET[tier]);
+  text(WEAPONS[tier].name, px + panel / 2, top + 54, 15, '#fff', panel - 14);
+  const taken = beside ? px + panel - x : 0, right = x + taken + (bar - taken) / 2, room = bar - taken - 10;
+  text(`Nível ${run.level}`, right, top + 30, 17, '#fff', room);
+  text(`força ×${short(power(run.build) / power(startBuild()))}`, right, top + 53, 17, '#ffd23f', room);
   // O portal também aparece aqui, grande, para dar tempo de ler.
   const next = run.entities.filter((e) => e.z > 0 && e.kind !== 'enemy').sort((a, b) => a.z - b.z)[0];
   if (next?.kind === 'gate') {
-    const cw = w / 2 - 4, y = top + 48;
+    const cw = w / 2 - 4, y = top + 72;
     [[next.left, x, '#0a7fb8'], [next.right, x + cw + 8, '#e06a00']].forEach(([id, left, color], i) => {
       const chosen = (run.player.x < 0 ? 0 : 1) === i;
       box(left, y, cw, 62, 10, color);
@@ -259,14 +284,19 @@ function draw(dt) {
   drawHud();
 }
 
+function aim(delta) {
+  const edge = limit(run.build.squad);
+  target = Math.max(-edge, Math.min(edge, target + delta));
+}
+
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000 || 0);
   last = now;
   if (mode === 'playing') {
-    if (keys.size) target = Math.max(-0.95, Math.min(0.95, target + direction(keys) * dt * 2.6));
+    if (keys.size) aim(direction(keys) * dt * 2.6);
     debt += dt;
     while (debt >= RULES.dt && !run.over) { step(run, target); react(run.fx); debt -= RULES.dt; }
-    if (run.over) { shake = Math.max(shake, 16); if (!run.over.won) burst(run.player.x, 0, '#1c62c9', 24); finish(); }
+    if (run.over) { shake = Math.max(shake, 16); burst(run.player.x, 0, '#1c62c9', 24); finish(); }
   }
   for (const [id, t] of flash) t - dt > 0 ? flash.set(id, t - dt) : flash.delete(id);
   draw(dt);
@@ -282,7 +312,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerId !== finger || mode !== 'playing') return;
-  target = Math.max(-0.95, Math.min(0.95, target + ((e.clientX - lastX) / road) * 1.25));
+  aim(((e.clientX - lastX) / road) * 1.25);
   lastX = e.clientX;
 });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, (e) => { if (e.pointerId === finger) finger = null; });
