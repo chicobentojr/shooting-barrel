@@ -10,13 +10,13 @@ npm run prototype
 
 Abra http://localhost:8080. Os testes rodam com `npm test`.
 
-Controles: arraste, A e D, ou as setas. W e S só iniciam a partida, porque o personagem se move apenas para os lados.
+Controles: arraste, A e D, ou as setas. W e S só iniciam a partida, porque o personagem se move apenas para os lados. Esc ou o botão no canto pausam; o menu tem Continuar e Reiniciar.
 
 ## Conduzir o teste
 
 1. Entregue o celular aberto no jogo e não explique nada.
 2. Depois da primeira derrota, fique em silêncio.
-3. Anote o "Partida N" da tela final quando a pessoa largar o celular. De 2 em diante, ela jogou de novo.
+3. Anote o "Partida N" da tela final quando a pessoa largar o celular. De 2 em diante, ela jogou de novo. Reiniciar pela pausa também conta como partida.
 4. Pergunte só no fim: "por que você perdeu?" Se a resposta não bater com a tela, a derrota não ficou clara.
 
 A contagem zera ao recarregar a página, então recarregue entre uma pessoa e outra.
@@ -25,7 +25,7 @@ A contagem zera ao recarregar a página, então recarregue entre uma pessoa e ou
 
 - `sim.js`: regras, sem tela. Mesma semente e mesmos comandos dão o mesmo resultado.
 - `main.js` e `index.html`: tela e controles.
-- `keys.js`: teclas.
+- `keys.js`: teclas. `modes.js`: telas (largada, jogo, pausa, fim).
 - `bots.js`: robôs que medem o equilíbrio, não a diversão.
 
 `?seed=3` fixa a pista. `?debug` expõe `window.partida` no console.

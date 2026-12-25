@@ -1,6 +1,7 @@
 // PROTÓTIPO descartável. Tela e controles; as regras ficam em sim.js.
 import { createRun, step, power, startBuild, GATES, WEAPONS, RULES } from './sim.js';
 import { isGameKey, direction } from './keys.js';
+import { next } from './modes.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -20,6 +21,7 @@ let run, mode = 'ready', target = 0, last = 0, debt = 0;
 let shake = 0, bits = [], notes = [], flash = new Map();
 let played = 0, best = 0;
 const keys = new Set();
+let finger = null, lastX = 0;
 
 function resize() {
   const dpr = Math.min(2, devicePixelRatio || 1);
@@ -60,16 +62,37 @@ function start() {
   $('end').hidden = true;
 }
 
-function play() { mode = 'playing'; last = performance.now(); debt = 0; $('hint').hidden = true; }
-function pause(label) { mode = 'ready'; $('hint').hidden = false; $('hint').firstElementChild.textContent = label; }
+// Única porta para trocar de tela: devolve se a ação valeu.
+function go(action) {
+  const before = mode;
+  mode = next(mode, action);
+  if (mode === before) return false;
+  if (action === 'restart') {
+    if (before === 'paused') record('reiniciou'); // conta: a pessoa quis jogar de novo
+    start();
+  }
+  last = performance.now(); debt = 0;
+  keys.clear(); finger = null;
+  $('hint').hidden = mode !== 'ready';
+  $('pause').hidden = mode !== 'playing';
+  $('menu').hidden = mode !== 'paused';
+  if (mode === 'paused') $('resume').focus({ preventScroll: true });
+  return true;
+}
+
+// Evidência do teste com 5 pessoas: quantas partidas cada uma joga sem ninguém pedir.
+function record(cause) {
+  played++;
+  const progress = run.over?.won ? 100 : Math.min(99, Math.floor((run.time / TOTAL) * 100));
+  best = Math.max(best, progress);
+  console.info('partida', JSON.stringify({ n: played, seed: run.seed, cause, time: +run.time.toFixed(1), progress, gates: run.taken, weapon: WEAPONS[run.build.weapon].name }));
+  return progress;
+}
 
 function finish() {
-  mode = 'over'; played++;
-  const progress = run.over.won ? 100 : Math.min(99, Math.floor((run.time / TOTAL) * 100));
-  best = Math.max(best, progress);
+  go('end');
+  const progress = record(run.over.cause);
   const ratio = short(power(run.build) / power(startBuild()));
-  // Evidência do teste com 5 pessoas: quantas partidas cada uma joga sem ninguém pedir.
-  console.info('partida', JSON.stringify({ n: played, seed: run.seed, cause: run.over.cause, time: +run.time.toFixed(1), progress, gates: run.taken, weapon: WEAPONS[run.build.weapon].name }));
   setTimeout(() => {
     $('title').textContent = run.over.won ? 'Você venceu!' : `Você foi até ${progress}%`;
     $('why').textContent = run.over.won ? 'O barril gigante virou lenha.' : WHY[run.over.cause];
@@ -196,10 +219,11 @@ function drawWorld() {
 
 function drawHud() {
   const top = 12, w = Math.min(W - 24, 420), x = cx - w / 2;
-  box(x, top, w, 10, 5, '#14263a');
-  box(x, top, Math.max(10, w * Math.min(1, run.time / TOTAL)), 10, 5, '#ffd23f');
-  text(WEAPONS[run.build.weapon].name, x + w * 0.27, top + 30, 17, '#fff', w * 0.5);
-  text(`força ×${short(power(run.build) / power(startBuild()))}`, x + w * 0.75, top + 30, 17, '#ffd23f', w * 0.46);
+  const bar = Math.min(w, W - 64 - x); // o botão de pausa fica no canto direito
+  box(x, top, bar, 10, 5, '#14263a');
+  box(x, top, Math.max(10, bar * Math.min(1, run.time / TOTAL)), 10, 5, '#ffd23f');
+  text(WEAPONS[run.build.weapon].name, x + bar * 0.27, top + 30, 17, '#fff', bar * 0.48);
+  text(`força ×${short(power(run.build) / power(startBuild()))}`, x + bar * 0.77, top + 30, 17, '#ffd23f', bar * 0.44);
   // O portal também aparece aqui, grande, para dar tempo de ler.
   const next = run.entities.filter((e) => e.z > 0 && e.kind !== 'enemy').sort((a, b) => a.z - b.z)[0];
   if (next?.kind === 'gate') {
@@ -249,12 +273,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-let finger = null, lastX = 0;
 canvas.addEventListener('pointerdown', (e) => {
-  if (mode === 'over' || finger !== null) return;
+  if (finger !== null) return;
+  go('move');
+  if (mode !== 'playing') return;
   finger = e.pointerId; lastX = e.clientX;
   canvas.setPointerCapture(finger);
-  if (mode === 'ready') play();
 });
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerId !== finger || mode !== 'playing') return;
@@ -263,15 +287,18 @@ canvas.addEventListener('pointermove', (e) => {
 });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, (e) => { if (e.pointerId === finger) finger = null; });
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !e.repeat) go('esc');
   if (!isGameKey(e)) return;
-  keys.add(e.code);
-  if (mode === 'ready') play();
+  go('move');
+  if (mode === 'playing') keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'playing') { keys.clear(); finger = null; pause('Toque para continuar'); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) go('pause'); });
 addEventListener('resize', resize);
-$('again').addEventListener('click', () => { start(); play(); });
+$('pause').addEventListener('click', () => go('pause'));
+$('resume').addEventListener('click', () => go('resume'));
+for (const id of ['restart', 'again']) $(id).addEventListener('click', () => go('restart'));
 
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('hint').firstElementChild.textContent = 'Arraste ou use A e D';
 resize();
