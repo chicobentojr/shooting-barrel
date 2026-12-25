@@ -11,10 +11,10 @@ export const RULES = {
 };
 
 export const WEAPONS = [
-  { name: 'Pistola', dmg: 1, rate: 5, shots: 1, spread: 0 },
-  { name: 'Metralhadora', dmg: 1, rate: 13, shots: 1, spread: 0.05 },
-  { name: 'Minigun dupla', dmg: 2, rate: 16, shots: 2, spread: 0.1 },
-  { name: 'Canhão do caos', dmg: 6, rate: 14, shots: 5, spread: 0.2 },
+  { name: 'Estalinho', dmg: 1, rate: 5, shots: 1, spread: 0 },
+  { name: 'Pipoqueira', dmg: 1, rate: 13, shots: 1, spread: 0.05 },
+  { name: 'Dupla Sertaneja', dmg: 2, rate: 16, shots: 2, spread: 0.1 },
+  { name: 'Fim do Mundo', dmg: 6, rate: 14, shots: 5, spread: 0.2 },
 ];
 
 export const GATES = {
