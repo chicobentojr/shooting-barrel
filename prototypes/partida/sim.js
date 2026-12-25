@@ -22,7 +22,7 @@ export const GATES = {
   dano: { gain: '×3 dano', cost: '½ cadência', dmg: 3, rate: 0.5 },
   cadencia: { gain: '×2 cadência', cost: '−30% alcance', rate: 2, range: 0.7 },
   leque: { gain: '×3 tiros', cost: 'mira espalhada', shots: 3, addSpread: 0.6 },
-  atravessa: { gain: 'atravessa +3', cost: '−10% dano', addPierce: 3, dmg: 0.9 },
+  atravessa: { gain: 'fura +3 alvos', cost: '−10% dano', addPierce: 3, dmg: 0.9 },
   agilidade: { gain: '×2 agilidade', cost: '−10% dano', move: 2, dmg: 0.9 },
 };
 
