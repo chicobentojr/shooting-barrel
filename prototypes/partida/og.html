@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<!-- Fonte da imagem de prévia (1200×630). O script de publicação fotografa esta página.
+     O essencial fica no quadrado central, porque alguns apps cortam a imagem. -->
+<meta charset="utf-8">
+<title>Imagem de prévia</title>
+<style>
+  html, body { margin: 0; overflow: hidden; }
+  svg { display: block; width: 1200px; height: 630px; }
+  text { font-family: "Ubuntu Sans", Ubuntu, system-ui, sans-serif; font-weight: 800; text-anchor: middle; fill: #fff; stroke: #14263a; stroke-linejoin: round; paint-order: stroke; }
+</style>
+<svg viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <g id="pine"><path d="M0-150 46 0H-46z" fill="#1f6f6b"/><path d="M0-150 20-85H-20z" fill="#fff"/></g>
+    <g id="barrel"><ellipse cy="4" rx="78" ry="16" opacity=".2"/><rect x="-65" y="-150" width="130" height="150" rx="20"/><path d="M-65-120H65v11H-65zM-65-36H65v11H-65z" fill="#14263a" opacity=".45"/><ellipse cy="-143" rx="60" ry="11" fill="#fff" opacity=".35"/></g>
+  </defs>
+  <rect width="1200" height="630" fill="#2f8fc4"/>
+  <rect y="215" width="1200" height="415" fill="#e8f4f7"/>
+  <path d="M430 215H770L1110 630H90z" fill="#b98b62"/>
+  <path d="M543 215h6L432 630h-20zM651 215h6L788 630h-20z" fill="#a77a53"/>
+  <use href="#pine" x="350" y="300" transform="translate(140 120) scale(.6)"/><use href="#pine" x="70" y="480"/><use href="#pine" x="190" y="380" transform="translate(38 76) scale(.8)"/>
+  <use href="#pine" x="1130" y="480"/><use href="#pine" x="1010" y="380" transform="translate(202 76) scale(.8)"/><use href="#pine" x="850" y="300" transform="translate(340 120) scale(.6)"/>
+  <g stroke="#ff4fd8" stroke-width="12" stroke-linecap="round" id="shots"></g>
+  <g stroke="#fff" stroke-width="4" stroke-linecap="round" id="cores"></g>
+  <use href="#barrel" x="430" y="398" fill="#d9422e"/><use href="#barrel" x="600" y="398" fill="#f0a500"/><use href="#barrel" x="770" y="398" fill="#d9422e"/>
+  <text x="430" y="342" font-size="58" stroke-width="12">999</text><text x="600" y="342" font-size="58" stroke-width="12">103</text><text x="770" y="342" font-size="58" stroke-width="12">4</text>
+  <g transform="translate(600 616) scale(.82)">
+    <ellipse rx="66" ry="17" fill="none" stroke="#ff4fd8" stroke-width="6"/>
+    <path d="M-24-44h18V0h-18zM6-44h18V0H6z" fill="#14263a"/><rect x="-33" y="-98" width="66" height="66" rx="18" fill="#1c62c9"/><circle cy="-112" r="26" fill="#5b3420"/>
+    <path d="M-39-150h16v62h-16zM-18-150h16v62h-16zM3-150h16v62H3zM24-150h16v62H24z" fill="#ff4fd8"/>
+  </g>
+  <text x="600" y="128" font-size="110" stroke-width="26" transform="rotate(-3 600 110)" style="fill:#ffd23f">BARRILADA</text>
+  <text x="600" y="192" font-size="38" stroke-width="12">O jogo que o anúncio prometeu</text>
+</svg>
+<script>
+  // Jorro fixo, sem sorteio: a mesma fonte gera sempre a mesma imagem.
+  const lines = Array.from({ length: 26 }, (_, i) => {
+    const u = ((i * 7) % 13) / 6 - 1, t = (i % 4) / 4, x = 600 + u * (32 + t * 16), y = 486 - t * 74 + (i % 3) * 6;
+    return `<path d="M${x} ${y}l${u * 3}-22"/>`;
+  }).join('');
+  for (const id of ['shots', 'cores']) document.getElementById(id).innerHTML = lines;
+</script>
+</html>

@@ -2,8 +2,23 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Protótipo da partida</title>
-<meta name="claude:search" content="Protótipo de jogo de celular: um corredor em uma pista atira sozinho em barris numerados, escolhe portais com trocas e troca de arma até enfrentar um barril gigante. A pessoa arrasta para os lados. Formas simples e cores fortes, no estilo dos jogos de portais e multiplicadores.">
+<title>Barrilada: o jogo que o anúncio prometeu</title>
+<meta name="description" content="Atire em barris, escolha os portais e fique absurdamente forte em cerca de 70 segundos. Grátis, sem anúncio e sem instalar nada.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Barrilada">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://chicobento.dev/shooting-barrel/">
+<meta property="og:title" content="Barrilada: o jogo que o anúncio prometeu">
+<meta property="og:description" content="Atire em barris, escolha os portais e fique absurdamente forte em cerca de 70 segundos. Grátis, sem anúncio e sem instalar nada.">
+<meta property="og:image" content="https://chicobento.dev/shooting-barrel/preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Personagem atirando em três barris numerados em uma pista na neve, com o título Barrilada">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2f8fc4">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="claude:search" content="Barrilada, jogo de celular: um corredor em uma pista atira sozinho em barris numerados, escolhe portais com trocas e troca de arma até enfrentar um barril gigante. A pessoa arrasta para os lados. Formas simples e cores fortes, no estilo dos jogos de portais e multiplicadores.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
   * { box-sizing: border-box; }
@@ -15,7 +30,11 @@
   #hint p { display: inline-block; margin: 0; padding: 10px 18px; background: #14263a; border-radius: 12px; font-size: 20px; text-wrap: balance; }
   .panel { inset-block: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: #14263ae0; }
   [hidden] { display: none !important; }
-  h1 { margin: 0; font-size: clamp(30px, 9vw, 44px); line-height: 1.05; text-wrap: balance; }
+  h1, h2 { margin: 0; line-height: 1.05; text-wrap: balance; }
+  h2 { font-size: clamp(30px, 9vw, 44px); }
+  #intro { position: fixed; inset-inline: 0; top: 36vh; text-align: center; pointer-events: none; text-shadow: 0 3px 0 #14263a, 0 -3px 0 #14263a, 3px 0 0 #14263a, -3px 0 0 #14263a, 2px 2px 0 #14263a, -2px 2px 0 #14263a, 2px -2px 0 #14263a, -2px -2px 0 #14263a; }
+  #intro h1 { font-size: min(15.4vw, 11vh, 104px); font-weight: 900; color: #ffd23f; rotate: -3deg; filter: drop-shadow(0 4px 0 #14263a); }
+  #intro p { margin: 14px 0 0; font-size: clamp(17px, 5vw, 24px); font-weight: 800; }
   .panel p { margin: 0; max-width: 32ch; font-weight: 500; text-wrap: pretty; }
   .panel .stat { font-size: 21px; font-weight: 800; color: #ffd23f; }
   button { min-height: 60px; padding: 0 34px; border: 0; border-radius: 16px; background: #ffd23f; color: #14263a; font: 800 22px system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
@@ -28,17 +47,18 @@
 </head>
 <body>
 <canvas id="game" aria-label="Pista do jogo. Arraste, ou use A e D ou as setas, para mover."></canvas>
+<header id="intro"><h1>BARRILADA</h1><p>O jogo que o anúncio prometeu</p></header>
 <div id="hint"><p>Arraste para os lados</p></div>
 <button id="pause" type="button" aria-label="Pausar" title="Pausar (Esc)" hidden></button>
 <div id="menu" class="panel" role="dialog" aria-modal="true" aria-labelledby="paused" hidden>
-  <h1 id="paused">Pausado</h1>
+  <h2 id="paused">Respira</h2>
   <div class="choices">
     <button id="resume" type="button">Continuar</button>
     <button id="restart" class="plain" type="button">Reiniciar partida</button>
   </div>
 </div>
 <div id="end" class="panel" role="dialog" aria-labelledby="title" hidden>
-  <h1 id="title"></h1>
+  <h2 id="title"></h2>
   <p id="why"></p>
   <p class="stat" id="stat"></p>
   <button id="again" type="button">Jogar de novo</button>

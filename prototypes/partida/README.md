@@ -1,4 +1,4 @@
-# Protótipo da partida (descartável)
+# Barrilada: protótipo da partida (descartável)
 
 Responde a uma pergunta: **as pessoas jogam de novo sem ninguém pedir?** Se 3 de 5 jogarem, a ideia segue. O código não é a base do jogo final.
 
@@ -26,6 +26,7 @@ A contagem zera ao recarregar a página, então recarregue entre uma pessoa e ou
 - `sim.js`: regras, sem tela. Mesma semente e mesmos comandos dão o mesmo resultado.
 - `main.js` e `index.html`: tela e controles.
 - `keys.js`: teclas. `modes.js`: telas (largada, jogo, pausa, fim).
+- `og.html`: fonte da imagem de prévia do link (WhatsApp e redes). O script de publicação gera o PNG.
 - `bots.js`: robôs que medem o equilíbrio, não a diversão.
 
 `?seed=3` fixa a pista. `?debug` expõe `window.partida` no console.
