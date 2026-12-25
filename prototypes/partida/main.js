@@ -1,5 +1,6 @@
 // PROTÓTIPO descartável. Tela e controles; as regras ficam em sim.js.
 import { createRun, step, power, startBuild, GATES, WEAPONS, RULES } from './sim.js';
+import { isGameKey, direction } from './keys.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -238,7 +239,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000 || 0);
   last = now;
   if (mode === 'playing') {
-    if (keys.size) target = Math.max(-0.95, Math.min(0.95, target + (keys.has('ArrowRight') - keys.has('ArrowLeft')) * dt * 2.6));
+    if (keys.size) target = Math.max(-0.95, Math.min(0.95, target + direction(keys) * dt * 2.6));
     debt += dt;
     while (debt >= RULES.dt && !run.over) { step(run, target); react(run.fx); debt -= RULES.dt; }
     if (run.over) { shake = Math.max(shake, 16); if (!run.over.won) burst(run.player.x, 0, '#1c62c9', 24); finish(); }
@@ -262,16 +263,17 @@ canvas.addEventListener('pointermove', (e) => {
 });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, (e) => { if (e.pointerId === finger) finger = null; });
 addEventListener('keydown', (e) => {
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  keys.add(e.key);
+  if (!isGameKey(e)) return;
+  keys.add(e.code);
   if (mode === 'ready') play();
 });
-addEventListener('keyup', (e) => keys.delete(e.key));
+addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'playing') { keys.clear(); finger = null; pause('Toque para continuar'); } });
 addEventListener('resize', resize);
 $('again').addEventListener('click', () => { start(); play(); });
 
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('hint').firstElementChild.textContent = 'Arraste ou use A e D';
 resize();
 start();
 if (query.has('debug')) window.partida = { get run() { return run; }, get mode() { return mode; }, set target(v) { target = v; }, bots: () => import('./bots.js') };

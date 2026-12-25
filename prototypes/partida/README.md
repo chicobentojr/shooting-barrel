@@ -10,6 +10,8 @@ npm run prototype
 
 Abra http://localhost:8080. Os testes rodam com `npm test`.
 
+Controles: arraste, A e D, ou as setas. W e S só iniciam a partida, porque o personagem se move apenas para os lados.
+
 ## Conduzir o teste
 
 1. Entregue o celular aberto no jogo e não explique nada.
@@ -23,6 +25,7 @@ A contagem zera ao recarregar a página, então recarregue entre uma pessoa e ou
 
 - `sim.js`: regras, sem tela. Mesma semente e mesmos comandos dão o mesmo resultado.
 - `main.js` e `index.html`: tela e controles.
+- `keys.js`: teclas.
 - `bots.js`: robôs que medem o equilíbrio, não a diversão.
 
 `?seed=3` fixa a pista. `?debug` expõe `window.partida` no console.
